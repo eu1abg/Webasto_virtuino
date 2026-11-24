@@ -12,6 +12,7 @@ bool obn=0;       // флаг обновления
 #define timePOMP 2   //  2 минуты поппа продолжает работать после выкл вебасты
 #define dshim1 5   //  5 используем для настройки нуля печки мотор
 #define PUMP_SHIM 0   //  0 используем для настройки помпы. если не будет управления помпой через ШИМ
+#define RELE_DOP_AKB 1  //  1 используем для использования переключения на доп АКБ 
 
 #define uS_TO_S_FACTOR 1000000ULL  /* преобразуем микросек в сек*/
 #define TIME_TO_SLEEP  3       /* время сна */
@@ -160,7 +161,7 @@ int portal=0; uint32_t timerwifi33;
 int RRSI; String nagrev="Откл.Нагр."; 
 bool ekrON=0; int m=0; int m1=0; int m2=18;
 const unsigned long sleepp = 5; // 30 секунд в миллисекундах
-bool slepper=0; bool menu=0,ob, buf,timerpomp;
+bool slepper=0; bool menu=0,ob, buf,timerpomp,RELEdop;
 char buffer[100];
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 String ver1, notes1,str1,str2;
@@ -286,7 +287,13 @@ randomSeed(micros());
   pinMode(33, INPUT_PULLUP);  // кнопка вкл ручное управление
   //pinMode(16, INPUT);  // t1
   //pinMode(17, INPUT);  // t2
+
+  
+  #if RELE_DOP_AKB
+   pinMode(2, OUTPUT);  //  включение реле доп АКБ
+  #else
   pinMode(2, OUTPUT);  //  светодиод режим
+  #endif 
   pinMode(14, INPUT);
   pinMode(34, INPUT);
   pinMode(27, OUTPUT);
@@ -337,7 +344,15 @@ void loop() {
   // if (tmr11.tick() ) esp_restart(); 
 //====================================================================
 //oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo 
- if (tmr2.tick() ) {if (Kline==0) akb(); }//timeClient.update(); menu();
+ if (tmr2.tick() ) {  if (Kline==0) akb();
+  #if RELE_DOP_AKB
+ if (vakb>13.7)   RELEdop=1; 
+ if (vakb<12.8)   RELEdop=0; 
+#endif
+ }
+
+if (RELEdop)  digitalWrite(2,HIGH); else digitalWrite(2,LOW);
+
  //oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 //============================================ МЕНЮ =============================================================================================
 if (enc1.isPress() and (m1==0)) { ekrON=1; slepper=0; tone(tonePin, 783, 165.441); } 
@@ -377,7 +392,11 @@ ts = sensor1.getTempC();  ta = sensor2.getTempC();
 //oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
   
 //---------------------------------------------------------------------------------------------------------
- if (tmr1.tick() && ob==0 ) { digitalWrite(2,HIGH);
+ if (tmr1.tick() && ob==0 ) { 
+  #if !(RELE_DOP_AKB)
+  digitalWrite(2,HIGH);
+  #endif
+  
    RRSI= WiFi.RSSI(); EEPROM.get(300, tust); 
 /// if(ob==1) {stroka =" Update Version  "+ ver1; }
  publishMessage(RRSI_topic,String(RRSI),false); 
@@ -392,7 +411,10 @@ ts = sensor1.getTempC();  ta = sensor2.getTempC();
  publishMessage(stroka_topic,stroka.c_str(),false);
  publishMessage(switch12_topic,String(switch1),false);  
  publishMessage(ventil_topic,String(ventil),false);
- digitalWrite(2,LOW);
+ #if !(RELE_DOP_AKB)
+  digitalWrite(2,LOW);
+  #endif
+
  //Serial.print("SLEEPER = ");Serial.println(slepper);
 //============================================================================
 
@@ -644,7 +666,7 @@ uint32_t raw = sum / 5;
 uint32_t mv  = esp_adc_cal_raw_to_voltage(raw, &adc_chars);
 
   float vadc = mv / 1000.0;
-  float vakb = vadc * ((DIV_R1 + DIV_R2) / (float)DIV_R2);
+  float vakb = (vadc * ((DIV_R1 + DIV_R2) / (float)DIV_R2))/1.027;    // поправочный кооф
 return vakb;
 //esp_task_wdt_reset();
 }
