@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <AvtoFotaNew.h>
 const char* MANIFEST_URL = "https://raw.githubusercontent.com/eu1abg/Webasto_virtuino/main/firmware/firmware.json";
-AvtoFotaNew fota("3.012");
+AvtoFotaNew fota("3.013");
 bool otaStarted = false;
 //-------------------------------------------------------------------  
 bool obn=0;       // флаг обновления
@@ -666,7 +666,7 @@ uint32_t raw = sum / 5;
 uint32_t mv  = esp_adc_cal_raw_to_voltage(raw, &adc_chars);
 
   float vadc = mv / 1000.0;
-  float vakb = (vadc * ((DIV_R1 + DIV_R2) / (float)DIV_R2))/1.027;    // поправочный кооф
+  float vakb = (vadc * ((DIV_R1 + DIV_R2) / (float)DIV_R2))/1.015;    // поправочный кооф 1.027;
 return vakb;
 //esp_task_wdt_reset();
 }
